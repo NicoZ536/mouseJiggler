@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Jiggler Pad">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+  <!-- Gewähltes Erscheinungsbild vor dem ersten Rendern setzen (kein Aufblitzen des falschen Themes) -->
+  <script>try { var t = JSON.parse(localStorage.getItem('mjp.settings')).theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <title>Mouse Jiggler Pad</title>
+</head>
+<body>
+  <!-- Das eigentliche Pad: bewegte Textur über das ganze Display -->
+  <canvas id="pad" aria-label="Bewegte Textur für die Maus"></canvas>
+
+  <!-- Startscreen / eingeblendete Bedienung während des Betriebs -->
+  <main id="home" class="layer">
+    <header class="topbar">
+      <span class="app-title">Jiggler Pad</span>
+      <button id="openSettings" class="icon-btn" type="button" aria-label="Einstellungen">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M19.14 12.94a7.07 7.07 0 0 0 .05-.94 7.07 7.07 0 0 0-.05-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.04 7.04 0 0 0-1.63-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.49.42l-.36 2.54c-.59.24-1.13.56-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.66 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.4 7.4 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.12.22.38.3.6.22l2.39-.96c.5.38 1.04.7 1.63.94l.36 2.54c.05.24.25.42.49.42h3.84c.25 0 .45-.18.49-.42l.36-2.54c.59-.24 1.13-.56 1.63-.94l2.39.96c.22.08.48 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg>
+      </button>
+    </header>
+    <div class="center">
+      <button id="toggle" class="start-btn" type="button">Start</button>
+      <p id="status" class="status" aria-live="polite">Bereit</p>
+      <p id="substatus" class="substatus"></p>
+    </div>
+    <footer class="home-foot">
+      <button id="calibrate" class="text-btn" type="button">Kalibrieren</button>
+    </footer>
+  </main>
+
+  <!-- Hinweis nach dem Start -->
+  <div id="hint" class="hint" hidden>
+    <div class="hint-card">
+      <svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 2.5v6" stroke="currentColor" stroke-width="1.6"/></svg>
+      <p class="hint-title">Maus jetzt auf das Display legen</p>
+      <p id="brightHint" class="hint-text">Tipp: Display-Helligkeit hoch, Auto-Helligkeit aus.</p>
+    </div>
+  </div>
+
+  <!-- Kalibriermodus: Testfläche oben, Anleitung und Regler unten -->
+  <div id="calib" class="calib" hidden>
+    <div class="calib-label">Testfläche · Maus hier auflegen</div>
+    <div class="calib-panel">
+      <h2>Kalibrierung</h2>
+      <ol class="calib-steps">
+        <li>Maus oben auf die Testfläche legen.</li>
+        <li>Zeiger am Computer beobachten.</li>
+        <li>Bewegt er sich nicht: „Nächste Variante“ tippen oder Regler anpassen.</li>
+      </ol>
+      <div class="group compact">
+        <div class="row"><span>Muster</span>
+          <select data-key="texPattern" aria-label="Texturmuster">
+            <option value="noise">Zufallsrauschen</option>
+            <option value="dots">Feine Punkte</option>
+            <option value="gravel">Kies/Granulat</option>
+            <option value="grid">Linien-Gitter</option>
+          </select>
+        </div>
+        <div class="row slider-row"><div class="row-top"><span>Strukturgröße</span><output data-out="texSize"></output></div>
+          <input type="range" data-key="texSize" min="1" max="6" step="1" aria-label="Strukturgröße"></div>
+        <div class="row slider-row"><div class="row-top"><span>Helligkeit</span><output data-out="brightness"></output></div>
+          <input type="range" data-key="brightness" min="0" max="100" step="1" aria-label="Helligkeit"></div>
+        <div class="row slider-row"><div class="row-top"><span>Kontrast</span><output data-out="contrast"></output></div>
+          <input type="range" data-key="contrast" min="10" max="100" step="1" aria-label="Kontrast"></div>
+      </div>
+      <div class="calib-actions">
+        <button id="calibNext" class="btn secondary" type="button">Nächste Variante</button>
+        <button id="calibOk" class="btn primary" type="button">Zeiger bewegt sich</button>
+      </div>
+      <button id="calibCancel" class="text-btn" type="button">Abbrechen</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- Einstellungen als iOS-Bottom-Sheet -->
+  <div id="backdrop" class="backdrop"></div>
+  <section id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" inert>
+    <div id="sheetHead" class="sheet-head">
+      <div class="grabber"></div>
+      <h2 id="sheetTitle">Einstellungen</h2>
+      <button id="closeSettings" class="text-btn strong" type="button">Fertig</button>
+    </div>
+    <div class="sheet-body">
+
+      <h3 class="group-title">Textur</h3>
+      <div class="group">
+        <div class="row"><span>Muster</span>
+          <select data-key="texPattern" aria-label="Texturmuster">
+            <option value="noise">Zufallsrauschen</option>
+            <option value="dots">Feine Punkte</option>
+            <option value="gravel">Kies/Granulat</option>
+            <option value="grid">Linien-Gitter</option>
+          </select>
+        </div>
+        <div class="row slider-row"><div class="row-top"><span>Strukturgröße</span><output data-out="texSize"></output></div>
+          <input type="range" data-key="texSize" min="1" max="6" step="1" aria-label="Strukturgröße"></div>
+        <div class="row slider-row"><div class="row-top"><span>Helligkeit</span><output data-out="brightness"></output></div>
+          <input type="range" data-key="brightness" min="0" max="100" step="1" aria-label="Helligkeit"></div>
+        <div class="row slider-row"><div class="row-top"><span>Kontrast</span><output data-out="contrast"></output></div>
+          <input type="range" data-key="contrast" min="10" max="100" step="1" aria-label="Kontrast"></div>
+      </div>
+      <p class="group-foot">LED-Sensoren mögen meist vollen Kontrast. Bei Laser-Sensoren hilft oft etwas weniger Helligkeit oder eine größere Struktur.</p>
+
+      <h3 class="group-title">Bewegung</h3>
+      <div class="group">
+        <div class="row"><span>Muster</span>
+          <select data-key="pattern" aria-label="Bewegungsmuster">
+            <option value="linear">Hin und Her</option>
+            <option value="circle">Kreis</option>
+            <option value="eight">Acht</option>
+            <option value="random">Zufällig</option>
+            <option value="micro">Mikro-Drift</option>
+          </select>
+        </div>
+        <div class="row slider-row"><div class="row-top"><span>Geschwindigkeit</span><output data-out="speed"></output></div>
+          <input type="range" data-key="speed" min="5" max="400" step="5" aria-label="Geschwindigkeit"></div>
+        <div class="row slider-row"><div class="row-top"><span>Weite</span><output data-out="amplitude"></output></div>
+          <input type="range" data-key="amplitude" min="5" max="200" step="5" aria-label="Weite"></div>
+        <div class="row slider-row"><div class="row-top"><span>Natürlichkeit</span><output data-out="naturalness"></output></div>
+          <input type="range" data-key="naturalness" min="0" max="100" step="5" aria-label="Natürlichkeit"></div>
+      </div>
+      <p class="group-foot">Natürlichkeit sorgt für schwankendes Tempo, weiches Anfahren und kurze Zufallspausen.</p>
+
+      <h3 class="group-title">Intervall</h3>
+      <div class="group">
+        <label class="row"><span>Intervallbetrieb</span><input type="checkbox" class="switch" data-key="interval"></label>
+        <div class="row slider-row" data-dep="interval"><div class="row-top"><span>Bewegen</span><output data-out="moveSec"></output></div>
+          <input type="range" data-key="moveSec" min="1" max="300" step="1" aria-label="Bewegungsdauer"></div>
+        <div class="row slider-row" data-dep="interval"><div class="row-top"><span>Pause</span><output data-out="pauseSec"></output></div>
+          <input type="range" data-key="pauseSec" min="1" max="300" step="1" aria-label="Pausendauer"></div>
+        <div class="row slider-row" data-dep="interval"><div class="row-top"><span>Zufallsvariation</span><output data-out="variation"></output></div>
+          <input type="range" data-key="variation" min="0" max="100" step="5" aria-label="Zufallsvariation"></div>
+      </div>
+
+      <h3 class="group-title">Timer</h3>
+      <div class="group">
+        <div class="row"><span>Auto-Stopp nach</span>
+          <span class="inline-fields">
+            <input type="number" data-key="timerValue" min="0" max="999" step="1" inputmode="numeric" aria-label="Timer-Wert">
+            <select data-key="timerUnit" aria-label="Timer-Einheit">
+              <option value="min">Min.</option>
+              <option value="h">Std.</option>
+            </select>
+          </span>
+        </div>
+      </div>
+      <p class="group-foot">0 = kein automatischer Stopp.</p>
+
+      <h3 class="group-title">Profile</h3>
+      <div class="group">
+        <div id="profileList"></div>
+        <button id="saveProfile" class="row row-btn" type="button">Aktuelle Einstellungen speichern …</button>
+        <button id="calibrate2" class="row row-btn" type="button">Kalibriermodus starten</button>
+      </div>
+
+      <h3 class="group-title">Darstellung</h3>
+      <div class="group">
+        <div class="row"><span>Erscheinungsbild</span>
+          <div class="segmented" role="radiogroup" aria-label="Erscheinungsbild">
+            <label><input type="radio" name="theme" value="auto" data-key="theme"><span>Auto</span></label>
+            <label><input type="radio" name="theme" value="light" data-key="theme"><span>Hell</span></label>
+            <label><input type="radio" name="theme" value="dark" data-key="theme"><span>Dunkel</span></label>
+          </div>
+        </div>
+        <label class="row"><span>Helligkeitshinweis beim Start</span><input type="checkbox" class="switch" data-key="brightnessHint"></label>
+        <label class="row"><span>Haptik</span><input type="checkbox" class="switch" data-key="haptics"></label>
+      </div>
+
+      <h3 class="group-title">Display</h3>
+      <div class="group">
+        <p class="row info">Für die beste Erkennung: Helligkeit auf Maximum und Auto-Helligkeit aus (Einstellungen › Bedienungshilfen › Anzeige &amp; Textgröße). True Tone und Night Shift ebenfalls ausschalten.</p>
+      </div>
+      <p class="group-foot center-text">Mouse Jiggler Pad · läuft komplett offline im Browser</p>
+    </div>
+  </section>
+
+  <!-- iOS-Haptik-Trick: das Umschalten eines Switch-Inputs löst ab iOS 18 ein Tap-Feedback aus -->
+  <label id="haptic" class="sr-only" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
+
+  <script src="motion.js"></script>
+  <script src="texture.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
